@@ -74,7 +74,14 @@
           "html": "<b>19:30–19:40 下樓</b>，到美利堅公園<b>戶外</b>看神戶美利堅聖誕<b>無人機秀</b>（12/25 場次 18:00 與 <b>19:45</b>，每場約 10 分鐘，免費，官網已公告），<b>20:00 左右</b>接著有約 5 分鐘的<b>花火</b>。18:00 那場正好在 Mouriya 用餐時間，不調整晚餐，只看 19:45 這場。不要把房內視角當作唯一期待；看完走回飯店"
         }
       ],
-      "hotel": "神戶美利堅公園東方酒店（Kobe Meriken Park Oriental Hotel）"
+      "hotel": "神戶美利堅公園東方酒店（Kobe Meriken Park Oriental Hotel）",
+      "weather": {
+        "area": "Kobe",
+        "lat": 34.6901,
+        "lon": 135.1955,
+        "fallback": "冷、可能有雨、海邊風大",
+        "tip": "下午下雨或太冷就選方案 B／C；19:45 看秀注意防風"
+      }
     },
     {
       "day": "DAY 2",
@@ -127,7 +134,14 @@
           "html": "梅田藍天大廈的德國聖誕市集（2022 年起停辦）、GRAND FRONT 聖誕主樹燈光秀，以及 OSAKA 光のルネサンス主會場和中之島 Christmas Commons，都在 12/25 結束，今晚看不到；但<b>大阪市役所光雕立面、中之島燈飾街開到 12/31</b>，今晚看得到"
         }
       ],
-      "hotel": "Hotel Hankyu RESPIRE OSAKA"
+      "hotel": "Hotel Hankyu RESPIRE OSAKA",
+      "weather": {
+        "area": "Osaka",
+        "lat": 34.6937,
+        "lon": 135.5023,
+        "fallback": "明顯降溫、風大",
+        "tip": "室內採買照常；展望台、河邊燈飾不要待太久"
+      }
     },
     {
       "day": "DAY 3",
@@ -200,7 +214,14 @@
           "html": "逛園區商店，買 25 週年和聖誕限定周邊，搭 JR 回大阪站（約 20–30 分鐘）。散場時車站人多，進站可能要排隊"
         }
       ],
-      "hotel": "Hotel Hankyu RESPIRE OSAKA"
+      "hotel": "Hotel Hankyu RESPIRE OSAKA",
+      "weather": {
+        "area": "USJ",
+        "lat": 34.6654,
+        "lon": 135.4323,
+        "fallback": "灣區最冷、風大",
+        "tip": "暖暖包、手套、防風外套；晚上看秀最冷"
+      }
     },
     {
       "day": "DAY 4",
@@ -245,7 +266,14 @@
           "note": "這次是關西機場（跟去程的神戶機場不同）。搭 10:33 從大阪站出發的特急 HARUKA，約 11:24 到機場；報到截止時間以電子機票為準"
         }
       ],
-      "hotel": "Hotel Hankyu RESPIRE OSAKA"
+      "hotel": "Hotel Hankyu RESPIRE OSAKA",
+      "weather": {
+        "area": "KIX",
+        "lat": 34.432,
+        "lon": 135.2304,
+        "fallback": "早晚冷",
+        "tip": "搭 HARUKA 前看 JR 西日本運行情報"
+      }
     }
   ],
   "reminders": {

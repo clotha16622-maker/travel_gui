@@ -1717,6 +1717,23 @@
         .dc-day-meta .dc-date { color: var(--dc-date); font-weight: 600; font-size: 1.05rem; }
         .dc-day-meta .dc-weekday { color: var(--dc-weekday); font-size: 0.85rem; }
 
+        /* 每日天氣小條（days[].weather，選用欄位；沒有就不顯示） */
+        .dc-wx { margin: -6px 0 14px; font-size: 0.8rem; color: var(--dc-text); }
+        .dc-wx > summary {
+            list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px;
+            padding: 6px 10px; border-radius: 999px; background: var(--dc-hotel-bg);
+            border: 1px solid var(--dc-card-border); white-space: nowrap; overflow: hidden; min-width: 0;
+        }
+        .dc-wx > summary::-webkit-details-marker { display: none; }
+        .dc-wx .dc-wx-main { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+        .dc-wx .dc-wx-badge {
+            flex: none; font-size: 0.68rem; padding: 1px 7px; border-radius: 999px;
+            background: var(--dc-tag-grad); color: var(--dc-tag-text);
+        }
+        .dc-wx .dc-wx-badge.is-fallback { background: transparent; color: var(--dc-weekday); border: 1px solid var(--dc-card-border); }
+        .dc-wx .dc-wx-body { padding: 8px 12px 2px; line-height: 1.6; }
+        .dc-wx .dc-wx-body a { color: var(--dc-date); margin-right: 12px; }
+
         .dc-slot { display: flex; gap: 12px; margin-bottom: 12px; }
         .dc-slot:last-child { margin-bottom: 0; }
         .dc-slot .dc-tag {
@@ -3176,6 +3193,7 @@
                             <span class="dc-date">${day.date || ''}</span>
                             <span class="dc-weekday">${day.weekday || ''}</span>
                         </div>
+                        ${renderDayWeatherPill(day, i)}
                         ${blocksHtml}
                         ${day.hotel ? `<div class="dc-hotel-box">🏨 <span>${day.hotel}</span>${navLinkHtml(day.hotel)}</div>` : ''}
                     </div>
@@ -3201,6 +3219,114 @@
 
             container.innerHTML = html || '<p style="color: white; text-align: center;">無行程數據</p>';
             wireDayJumpChips();
+            hydrateDayWeather();
+        }
+
+        // ── 每日天氣小條 ──────────────────────────────────────────
+        // days[].weather = { area, lat, lon, fallback, tip }（選用）。
+        // 先畫出 fallback（「預估」），再向 Open-Meteo 要即時預報；成功就換成
+        // 「即時」溫度與風速。每個 area 只打一次 API，localStorage 快取 60 分鐘；
+        // 逾時／離線／失敗時維持 fallback。日期依 travelData.startDate + 第幾天推算。
+        const WX_CACHE_MS = 60 * 60 * 1000;
+        const WX_LINKS = '<a href="https://www.jma.go.jp/bosai/forecast/#area_type=offices&area_code=270000" target="_blank" rel="noopener">氣象廳</a>'
+            + '<a href="https://trafficinfo.westjr.co.jp/kinki.html" target="_blank" rel="noopener">JR 西日本運行情報</a>';
+
+        function wxDayIso(i) {
+            if (!travelData.startDate) return null;
+            const t = new Date(travelData.startDate + 'T00:00:00Z');
+            if (isNaN(t)) return null;
+            t.setUTCDate(t.getUTCDate() + i);
+            return t.toISOString().slice(0, 10);
+        }
+
+        function wxIcon(code) {
+            if (code === 0) return '☀️';
+            if (code <= 2) return '🌤️';
+            if (code === 3 || code === 45 || code === 48) return '☁️';
+            if ((code >= 71 && code <= 77) || code === 85 || code === 86) return '🌨️';
+            if (code >= 51 && code <= 82) return '🌧️';
+            if (code >= 95) return '⛈️';
+            return '🌡️';
+        }
+
+        function renderDayWeatherPill(day, i) {
+            const w = day.weather;
+            if (!w) return '';
+            const iso = wxDayIso(i);
+            const today = new Date().toISOString().slice(0, 10);
+            if (iso && travelData.endDate && today > travelData.endDate) return '';
+            return `
+                <details class="dc-wx" data-wx-index="${i}" data-wx-date="${iso || ''}">
+                    <summary>
+                        <span class="dc-wx-main">🌡️ ${w.fallback || ''}</span>
+                        <span class="dc-wx-badge is-fallback">預估</span>
+                    </summary>
+                    <div class="dc-wx-body">${w.tip ? w.tip + '<br>' : ''}${WX_LINKS}</div>
+                </details>
+            `;
+        }
+
+        function wxCacheGet(key) {
+            try {
+                const c = JSON.parse(localStorage.getItem(key) || 'null');
+                if (c && Date.now() - c.t < WX_CACHE_MS) return c.data;
+            } catch (e) {}
+            return null;
+        }
+        function wxCacheSet(key, data) {
+            try { localStorage.setItem(key, JSON.stringify({ t: Date.now(), data })); } catch (e) {}
+        }
+
+        async function wxFetch(w, start, end) {
+            const key = `wx:${w.lat},${w.lon}:${start}:${end}`;
+            const cached = wxCacheGet(key);
+            if (cached) return cached;
+            const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + w.lat + '&longitude=' + w.lon
+                + '&daily=weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max'
+                + '&timezone=Asia%2FTokyo&start_date=' + start + '&end_date=' + end;
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 3000);
+            try {
+                const res = await fetch(url, { signal: ctrl.signal });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                wxCacheSet(key, data);
+                return data;
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
+        async function hydrateDayWeather() {
+            const days = travelData.days || [];
+            const start = travelData.startDate, end = travelData.endDate;
+            if (!start || !end || !days.some(d => d.weather)) return;
+            const byArea = {};
+            days.forEach((d, i) => {
+                if (!d.weather) return;
+                const k = d.weather.area || `${d.weather.lat},${d.weather.lon}`;
+                (byArea[k] = byArea[k] || { w: d.weather, idx: [] }).idx.push(i);
+            });
+            await Promise.all(Object.values(byArea).map(async ({ w, idx }) => {
+                let data;
+                try { data = await wxFetch(w, start, end); } catch (e) { return; }
+                const daily = data && data.daily;
+                if (!daily || !daily.time) return;
+                idx.forEach(i => {
+                    const el = document.querySelector(`.dc-wx[data-wx-index="${i}"]`);
+                    if (!el) return;
+                    const j = daily.time.indexOf(el.dataset.wxDate);
+                    if (j < 0 || daily.temperature_2m_max[j] == null) return;
+                    const hi = Math.round(daily.temperature_2m_max[j]);
+                    const lo = Math.round(daily.temperature_2m_min[j]);
+                    const wind = Math.round(daily.wind_speed_10m_max[j]);
+                    el.querySelector('.dc-wx-main').textContent =
+                        `${wxIcon(daily.weather_code[j])} ${hi}° / ${lo}° · 風 ${wind}km/h · ${w.fallback || ''}`;
+                    const badge = el.querySelector('.dc-wx-badge');
+                    badge.textContent = '即時';
+                    badge.classList.remove('is-fallback');
+                });
+            }));
         }
 
         // 渲染「確定活動」分頁（travelData.events）：警告卡（若有）+ 活動卡列表。
